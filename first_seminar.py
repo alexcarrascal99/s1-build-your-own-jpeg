@@ -1,4 +1,4 @@
-#ex1: rgb to yuv and back
+#ex2: rgb to yuv and back
 # formulas and numbers used: https://en.wikipedia.org/wiki/YCbCr#JPEG_conversion
 
 
@@ -30,13 +30,13 @@ class ColorTranslator:
 
     print(f"{r},{g},{b} -> {y},{u},{v}")
 
-    #gives y = 76.24499999999999 // u = 171.02768 // v = 255.5
+    #gives y = 76.24499999999999 // u = 84.97232 // v = 255.5
 
     r, g, b = yuv_to_rgb(y,u,v)
 
     print(f"{y},{u},{v} -> {r},{g},{b}")
 
-    # gives r = 255.0 // g = -29.61471368448001 // b = 152.49004896
+    # gives r = 255.0 // g = 3.368447998752799e-05 // b = -4.8960000015085825e-05
 
     # --------------------------------------------------------------
 
@@ -50,13 +50,13 @@ class ColorTranslator:
     
     print(f"{r},{g},{b} -> {y},{u},{v}")
     
-    #gives y = 73.11 // u = 177.347648 // v = 163.58489600000001
+    #gives y = 73.11 // u = 135.838592 // v = 163.58489600000001
     
     r, g, b = yuv_to_rgb(y,u,v)
     
     print(f"{y},{u},{v} -> {r},{g},{b}")
 
-    # gives r = 123.00002419200001 // g = 30.715242518015994 // b = 160.55403225599997
+    # gives r = 123.00002419200001 // g = 45.00000301363198 // b = 86.99998502400001
 
     # --------------------------------------------------------------
 
@@ -69,6 +69,47 @@ class ColorTranslator:
 #=================================================================================================
 #=================================================================================================
 
+#ex3 - chroma "lie"
+
+#foto 4:1:1 size -> 1.982.988 bytes
+#foto 4:2:0 size -> 1.982.396 bytes
+#foto 4:2:2 size -> 2.642.436 bytes
+#foto 4:4:4 size -> 3.963.654 bytes
+
+import subprocess
+
+def blur_chroma_and_luma(img):
+
+    merge = "mergeplanes = format = yuv444p: map0s = 0:map0p=0: map1s=1:map1p=0: map2s=2:map2p=0" #we "route" every plane p of the result to the input
+
+    split = "format = yuv444p, extractplanes= y + u + v [y] [u] [v];" #extract the three planes and storing them in each []
+
+    blur_chroma = split + "[u]gblur=sigma=20[ub];[v]gblur=sigma=20[vb];[y][ub][vb]" + merge #blur u and v with sigma=20, then merge it again
+    blur_luma = split + "[y]gblur=sigma=20[yb];[yb][u][v]" + merge #only blur y and merge it with the original planes
+
+    subprocess.run(["ffmpeg", "-y", "-i", img, "-filter_complex", blur_chroma, "blur_chroma.png"]) #save both
+    subprocess.run(["ffmpeg", "-y", "-i", img, "-filter_complex", blur_luma, "blur_luma.png"])
+
+    print("done")
 
 
-#ex2
+blur_chroma_and_luma("foto.jpeg")
+
+# Which one do you notice?
+
+# only the blur in the luma.
+
+# Explain in 2-3 lines why JPEG and every video codec do this
+
+# To compress it: with 4:2:0, the image takes half the space. We can lose data
+# because the human can't see much detail in color, only in brightness 
+# (as our blur changing shows), so the quality loss is almost invisible.
+
+
+#=================================================================================================
+#=================================================================================================
+
+#ex: resize with ffmpeg
+
+
+
