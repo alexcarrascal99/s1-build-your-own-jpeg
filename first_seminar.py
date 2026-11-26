@@ -2,6 +2,9 @@
 # formulas and numbers used: https://en.wikipedia.org/wiki/YCbCr#JPEG_conversion
 
 
+import subprocess
+
+
 class ColorTranslator:
 
     def rgb_to_yuv(r: int, g: int, b:int):
@@ -76,24 +79,30 @@ class ColorTranslator:
 #foto 4:2:2 size -> 2.642.436 bytes
 #foto 4:4:4 size -> 3.963.654 bytes
 
-import subprocess
+# 1. exporting in different formats: 
 
-def blur_chroma_and_luma(img):
+# ffmpeg -i (input image - foto.jpeg) -pix_fmt yuv(desired format)p -f rawvideo (output image - foto(desired format).yuv)
 
-    merge = "mergeplanes = format = yuv444p: map0s = 0:map0p=0: map1s=1:map1p=0: map2s=2:map2p=0" #we "route" every plane p of the result to the input
+# 2. blur only chroma (u, v)
 
-    split = "format = yuv444p, extractplanes= y + u + v [y] [u] [v];" #extract the three planes and storing them in each []
+# ffmpeg -i (input image - foto.jpeg) -filter_complex "format=yuv444p ## (selecting format: 444p),
+# extractplanes=y+u+v[y][u][v];  ##separate planes
+# [u]gblur=sigma=20[ub]; ##bluring u
+# [v]gblur=sigma=20[vb]; ##bluring v
+# [y][ub][vb]mergeplanes=format=yuv444p:  ##merge them again
+# map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0" ##remap image
+# (desired output image).png)   ##output image
 
-    blur_chroma = split + "[u]gblur=sigma=20[ub];[v]gblur=sigma=20[vb];[y][ub][vb]" + merge #blur u and v with sigma=20, then merge it again
-    blur_luma = split + "[y]gblur=sigma=20[yb];[yb][u][v]" + merge #only blur y and merge it with the original planes
+#3. blur only luma (y)
 
-    subprocess.run(["ffmpeg", "-y", "-i", img, "-filter_complex", blur_chroma, "blur_chroma.png"]) #save both
-    subprocess.run(["ffmpeg", "-y", "-i", img, "-filter_complex", blur_luma, "blur_luma.png"])
+# ffmpeg -i (input image - foto.jpeg) -filter_complex "format=yuv444p,
+# extractplanes=y+u+v[y][u][v];
+# [y]gblur=sigma=20[yb];
+# [yb][u][v]mergeplanes=format=yuv444p:
+# map0s=0:map0p=0:map1s=1:map1p=0:map2s=2:map2p=0" blur_luma.png
 
-    print("done")
+#same process, only changing y
 
-
-blur_chroma_and_luma("foto.jpeg")
 
 # Which one do you notice?
 
@@ -110,6 +119,22 @@ blur_chroma_and_luma("foto.jpeg")
 #=================================================================================================
 
 #ex: resize with ffmpeg
+
+# to rescale using ffmpeg, we used the command in the terminal: 
+# ffmpeg -i (our foto.jpeg) -vf scale=iw/(scale_desired):ih(scale_desired) (output_name.png)
+
+#function to automate the process
+
+    def resize(img, factor):
+            scale = "scale=iw/" + str(factor) + ":ih/" + str(factor)
+            output = "img_1_" + str(factor) + ".png"
+            subprocess.run(["ffmpeg", "-y", "-i", img, "-vf", scale, output]) #mount the full personalized cmd prompt and run it
+
+# Which scaling algorithm does FFmpeg use by default? 
+
+# FFmpeg uses bicubic by default (debug shows
+# flags:0x00000004 = bicubic). Neighbor takes only one pixel, so it
+# looks jagged. Bicubic averages the nearby pixels, so it looks smoother.
 
 
 
