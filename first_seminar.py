@@ -3,7 +3,8 @@
 
 
 import subprocess
-
+import numpy as np
+from scipy.fft import dctn, idctn
 
 class ColorTranslator:
 
@@ -197,3 +198,75 @@ print(m2 == m)
 # Why this order?
 # Because it goes from low to high frequencies, so after quantization all the zeros
 # (high frequencies) end up together at the end of the list .
+
+
+#=================================================================================================
+#=================================================================================================
+
+#ex6: DCT + quantization
+
+class DCT:
+
+    # jpeg luminance table
+    tabla = np.array([[16, 11, 10, 16, 24, 40, 51, 61],
+                      [12, 12, 14, 19, 26, 58, 60, 55],
+                      [14, 13, 16, 24, 40, 57, 69, 56],
+                      [14, 17, 22, 29, 51, 87, 80, 62],
+                      [18, 22, 37, 56, 68, 109, 103, 77],
+                      [24, 35, 55, 64, 81, 104, 113, 92],
+                      [49, 64, 78, 87, 103, 121, 120, 101],
+                      [72, 92, 95, 98, 112, 100, 103, 99]])
+
+    def dct(self, b):
+        return dctn(b - 128, norm="ortho")   # -128 to center like jpeg
+
+    def idct(self, f):
+        return np.round(idctn(f, norm="ortho") + 128)
+
+    # q = quality 1-100
+    def quantize(self, f, q):
+        if q < 50:
+            escala = 5000 / q
+        else:
+            escala = 200 - 2*q
+        t = np.floor((self.tabla * escala + 50) / 100)
+        t[t < 1] = 1
+        return np.round(f / t)
+
+    def dequantize(self, f, q):
+        if q < 50:
+            escala = 5000 / q
+        else:
+            escala = 200 - 2*q
+        t = np.floor((self.tabla * escala + 50) / 100)
+        t[t < 1] = 1
+        return f * t
+
+#test
+
+bloque = np.array([[52, 55, 61, 66, 70, 61, 64, 73],
+                   [63, 59, 55, 90, 109, 85, 69, 72],
+                   [62, 59, 68, 113, 144, 104, 66, 73],
+                   [63, 58, 71, 122, 154, 106, 70, 69],
+                   [67, 61, 68, 104, 126, 88, 68, 70],
+                   [79, 65, 60, 70, 77, 68, 58, 75],
+                   [85, 71, 64, 59, 55, 61, 65, 83],
+                   [87, 79, 69, 68, 65, 76, 78, 94]])
+
+d = DCT()
+f = d.dct(bloque)
+print(np.array_equal(d.idct(f), bloque))
+#gives True (without quantization we get the same block)
+
+for q in [90, 50, 10]:
+    print("quality", q)
+    print(d.quantize(f, q).astype(int))
+
+#quality 90 -> the last 2 rows are 0
+#quality 50 -> from row 5 everything is 0
+#quality 10 -> only 6 numbers are not 0, all in the top left
+
+# What happens to the high frequencies when the quality goes down?
+# they become 0. the table gets bigger when quality is lower so the high frequencies
+# (bottom right) are divided by big numbers and the round makes them 0.
+# with quality 10 only the DC and a few low frequencies survive.
