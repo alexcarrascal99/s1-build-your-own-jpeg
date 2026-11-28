@@ -137,4 +137,63 @@ class ColorTranslator:
 # looks jagged. Bicubic averages the nearby pixels, so it looks smoother.
 
 
+# Exercice 5 : ZIGZAG
 
+
+def zigzag(m):
+    lista = []
+    for s in range(15):
+        if s % 2 == 0:
+            for i in range(s, -1, -1):   # going up
+                j = s - i
+                if i < 8 and j < 8:      # skip positions outside the matrix
+                    lista.append(m[i][j])
+        else:
+            for i in range(0, s + 1):    # going down
+                j = s - i
+                if i < 8 and j < 8:
+                    lista.append(m[i][j])
+    return lista
+
+
+
+def inverse_zigzag(lista):
+    m = [[0]*8 for _ in range(8)]   # empty 8x8 matrix
+    k = 0
+    for s in range(15):
+        if s % 2 == 0:
+            for i in range(s, -1, -1):
+                j = s - i
+                if i < 8 and j < 8:
+                    m[i][j] = lista[k]
+                    k = k + 1
+        else:
+            for i in range(0, s + 1):
+                j = s - i
+                if i < 8 and j < 8:
+                    m[i][j] = lista[k]
+                    k = k + 1
+    return m
+
+
+#test: matrix with numbers 0 to 63 so we can see the order
+
+m = []
+for i in range(8):
+    fila = []
+    for j in range(8):
+        fila.append(i * 8 + j)
+    m.append(fila)
+
+z = zigzag(m)
+print(z)
+# gives [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, ...] (64 values)
+
+m2 = inverse_zigzag(z)
+print(m2 == m)
+# gives True, we get the same matrix back
+
+
+# Why this order?
+# Because it goes from low to high frequencies, so after quantization all the zeros
+# (high frequencies) end up together at the end of the list .
