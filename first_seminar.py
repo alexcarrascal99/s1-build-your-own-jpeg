@@ -404,3 +404,48 @@ for n in [2, 10, 31]:
 # in the hardest b/w compression you can see the 8x8 squares (blocking) and small details
 # disappear, but going from q:v 31 to 69 the file only goes down ~1.5 KB because almost
 # only the DC of each block is left and that can't be compressed more.
+
+#=================================================================================================
+#=================================================================================================
+
+#ex9 - DWT, jpeg vs jpeg2000
+
+import pywt
+
+class DWT:
+
+    def __init__(self, wavelet="haar"):
+        self.wavelet = wavelet   # haar is the simplest one
+
+    def encode(self, img):
+        LL, (LH, HL, HH) = pywt.dwt2(img.astype(float), self.wavelet)
+        return LL, LH, HL, HH
+
+    def decode(self, LL, LH, HL, HH):
+        return pywt.idwt2((LL, (LH, HL, HH)), self.wavelet)
+
+    def show_subbands(self, LL, LH, HL, HH, salida):
+  
+        def normalizar(x):
+            x = np.abs(x)
+            return (x / x.max() * 255).astype(np.uint8)
+
+        ll = (LL / LL.max() * 255).astype(np.uint8)
+        arriba = np.hstack([ll, normalizar(LH)])
+        abajo = np.hstack([normalizar(HL), normalizar(HH)])
+        Image.fromarray(np.vstack([arriba, abajo])).save(salida)
+
+
+w = DWT()
+LL, LH, HL, HH = w.encode(img)
+print(img.shape, "->", LL.shape)
+w.show_subbands(LL, LH, HL, HH, "dwt_subbands.png")
+
+rec = w.decode(LL, LH, HL, HH)[:img.shape[0], :img.shape[1]]
+print("max error:", np.max(np.abs(rec - img)))
+
+# gives (1161, 1138) -> (581, 569): each subband is half the size
+# (1161 is odd, so pywt rounds up to 581)
+# max error: 1.7e-13 -> the reconstruction is perfect, that tiny error is
+# just floating point precision. the DWT alone loses nothing, the loss in
+# jpeg2000 comes from quantizing the subbands (like the DCT in jpeg)
